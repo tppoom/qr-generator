@@ -4,25 +4,105 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>สร้าง QR Code</title>
+<meta name="description" content="สร้าง QR Code ฟรี พิมพ์แล้วขึ้นทันที โหลดได้ทั้ง PNG, JPG, WebP, SVG หลายขนาด">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22><rect width=%2240%22 height=%2240%22 rx=%2211%22 fill=%22%234f46e5%22/><path d=%22M9 9h9v9H9zM22 9h9v9h-9zM9 22h9v9H9z%22 fill=%22%23fff%22/></svg>">
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh; }
-  main { width: min(92vw, 420px); display: grid; gap: 14px; padding: 24px 0; }
-  h1 { font-size: 1.4rem; margin: 0; text-align: center; }
-  textarea { font: inherit; padding: 10px; min-height: 5em; resize: vertical; }
-  canvas { width: 100%; height: auto; image-rendering: pixelated; border: 1px solid #8884; }
-  button { font: inherit; padding: 10px; cursor: pointer; }
-  button:disabled { cursor: not-allowed; }
-  #msg { margin: 0; text-align: center; min-height: 1.5em; color: #c33; }
+  :root {
+    --bg1: #eef2ff; --bg2: #fdf2f8; --card: #ffffffb8; --text: #1e1b4b; --muted: #6b7280;
+    --line: #dfe3ee; --field: #fff; --accent: #4f46e5; --accent2: #7c3aed; --warn: #b45309;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg1: #0b1020; --bg2: #1e1b4b; --card: #1e293bb8; --text: #e5e7f5; --muted: #94a3b8;
+      --line: #334155; --field: #0f172a; --accent: #818cf8; --accent2: #a78bfa; --warn: #fbbf24;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
+    font: 16px/1.5 system-ui, "Leelawadee UI", Tahoma, sans-serif; color: var(--text);
+    background: linear-gradient(135deg, var(--bg1), var(--bg2)) fixed;
+  }
+  .card {
+    width: min(100%, 860px); display: grid; grid-template-columns: 1fr 1fr; gap: 28px 32px;
+    padding: 32px; border: 1px solid var(--line); border-radius: 28px;
+    background: var(--card); backdrop-filter: blur(14px);
+    box-shadow: 0 24px 60px #4f46e524;
+  }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
+  .logo { width: 48px; height: 48px; flex: none; }
+  h1 { margin: 0; font-size: 1.6rem; line-height: 1.2; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: .95rem; }
+  .controls { display: grid; gap: 18px; align-content: start; }
+  label.title, legend { font-weight: 600; font-size: .9rem; margin-bottom: 8px; padding: 0; }
+  textarea {
+    width: 100%; min-height: 8em; padding: 14px; resize: vertical; font: inherit; color: inherit;
+    background: var(--field); border: 1.5px solid var(--line); border-radius: 16px; outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; transition: opacity .15s; }
+  fieldset:disabled { opacity: .4; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg label { position: relative; cursor: pointer; }
+  fieldset:disabled .seg label { cursor: not-allowed; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: inherit; }
+  .seg span {
+    display: block; padding: 8px 16px; border: 1.5px solid var(--line); border-radius: 999px;
+    background: var(--field); font-size: .95rem; transition: all .15s;
+  }
+  .seg input:hover:not(:checked) + span { border-color: var(--accent); }
+  .seg input:checked + span { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 6px 16px #4f46e540; }
+  .seg input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button {
+    font: inherit; font-weight: 600; color: #fff; border: 0; border-radius: 16px; padding: 14px; cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 10px 24px #4f46e545;
+    transition: transform .15s, box-shadow .15s, opacity .15s;
+  }
+  button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 28px #4f46e55c; }
+  button:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+  .preview { display: grid; gap: 12px; align-content: start; justify-items: center; }
+  .frame {
+    width: 100%; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden;
+    background: #fff; border-radius: 22px; box-shadow: 0 12px 32px #1e1b4b24;
+  }
+  .frame.empty { background: transparent; border: 2px dashed var(--line); box-shadow: none; color: var(--muted); text-align: center; padding: 20px; }
+  canvas { width: 100%; height: 100%; display: block; }
+  #msg { margin: 0; min-height: 1.5em; font-size: .9rem; text-align: center; color: var(--muted); }
+  #msg.warn { color: var(--warn); }
+  footer { grid-column: 1 / -1; text-align: center; font-size: .8rem; color: var(--muted); }
+  footer a { color: inherit; }
+  @media (max-width: 720px) { .card { grid-template-columns: 1fr; padding: 22px; gap: 22px; } }
 </style>
 </head>
 <body>
-<main>
-  <h1>สร้าง QR Code</h1>
-  <textarea id="t" placeholder="พิมพ์ลิงก์หรือข้อความที่นี่ แล้ว QR จะขึ้นให้ทันที" autofocus></textarea>
-  <canvas id="c" hidden></canvas>
-  <p id="msg"></p>
-  <button id="dl" disabled>ดาวน์โหลด PNG</button>
+<main class="card">
+  <header>
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4f46e5"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+      <rect width="40" height="40" rx="11" fill="url(#g)"/>
+      <g fill="none" stroke="#fff" stroke-width="2.4"><rect x="9" y="9" width="9" height="9" rx="2"/><rect x="22" y="9" width="9" height="9" rx="2"/><rect x="9" y="22" width="9" height="9" rx="2"/></g>
+      <path fill="#fff" d="M22 22h4v4h-4zM27 27h4v4h-4z"/>
+    </svg>
+    <div><h1>สร้าง QR Code</h1><p>พิมพ์ลิงก์หรือข้อความ แล้ว QR จะขึ้นให้ทันที</p></div>
+  </header>
+
+  <section class="controls">
+    <div>
+      <label class="title" for="t">ข้อความหรือลิงก์</label>
+      <textarea id="t" placeholder="https://example.com หรือข้อความอะไรก็ได้ (ภาษาไทยก็ได้)" autofocus></textarea>
+    </div>
+    <fieldset><legend>สกุลไฟล์</legend><div class="seg" id="fmt"></div></fieldset>
+    <fieldset id="sizes"><legend>ขนาด (พิกเซล)</legend><div class="seg" id="size"></div></fieldset>
+    <button id="dl" disabled>ดาวน์โหลด</button>
+  </section>
+
+  <section class="preview">
+    <div class="frame empty" id="frame"><span id="ph">QR Code จะแสดงตรงนี้</span><canvas id="c" hidden></canvas></div>
+    <p id="msg"></p>
+  </section>
+
+  <footer>ทำงานในเบราว์เซอร์ ไม่ส่งข้อมูลของคุณออกไปไหน · <a href="https://github.com/tppoom/qr-generator">GitHub</a></footer>
 </main>
 
 <script src="qrcode.js"></script>
@@ -30,41 +110,92 @@
 // ไลบรารีใช้ ISO-8859-1 เป็นค่าเริ่มต้น ต้องสลับเป็น UTF-8 เพื่อให้ภาษาไทยอ่านออก
 qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
 
-const $ = id => document.getElementById(id);
-const [t, c, msg, dl] = ['t', 'c', 'msg', 'dl'].map($);
+const MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' };
+const SIZES = [256, 512, 1024, 2048];
+const Q = 4; // ขอบขาวรอบ QR (quiet zone) 4 ช่อง ตามมาตรฐาน
 
-function render() {
-  const text = t.value;
-  msg.textContent = '';
-  c.hidden = dl.disabled = !text;
-  if (!text) return;
-  try {
-    const qr = qrcode(0, 'M'); // 0 = เลือกขนาดอัตโนมัติ, M = แก้ไขข้อผิดพลาดได้ ~15%
-    qr.addData(text);
-    qr.make();
-    const n = qr.getModuleCount(), q = 4; // q = ขอบขาวรอบ QR (quiet zone) ตามมาตรฐาน
-    const s = Math.max(1, Math.floor(512 / (n + 2 * q))); // พิกเซลต่อช่อง เป็นจำนวนเต็มเพื่อให้คม
-    c.width = c.height = (n + 2 * q) * s;
-    const g = c.getContext('2d');
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#000';
-    for (let y = 0; y < n; y++)
-      for (let x = 0; x < n; x++)
-        if (qr.isDark(y, x)) g.fillRect((x + q) * s, (y + q) * s, s, s);
-  } catch (e) {
-    c.hidden = dl.disabled = true;
-    msg.textContent = 'ข้อความยาวเกินไปสำหรับ QR Code';
-  }
+const $ = id => document.getElementById(id);
+const [t, c, msg, dl, frame, ph, sizes] = ['t', 'c', 'msg', 'dl', 'frame', 'ph', 'sizes'].map($);
+let qr = null;
+
+$('fmt').innerHTML = Object.keys(MIME).map((f, i) =>
+  `<label><input type="radio" name="f" value="${f}"${i ? '' : ' checked'}><span>${f.toUpperCase()}</span></label>`).join('');
+$('size').innerHTML = SIZES.map(s =>
+  `<label><input type="radio" name="s" value="${s}"${s === 1024 ? ' checked' : ''}><span>${s}</span></label>`).join('');
+const pick = name => document.querySelector(`input[name=${name}]:checked`).value;
+
+// เรียกทุกช่องที่เป็นสีดำ ส่งพิกัดรวมขอบขาวแล้ว
+function eachDark(cb) {
+  const n = qr.getModuleCount();
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) cb(x + Q, y + Q);
 }
 
-t.addEventListener('input', render);
-dl.addEventListener('click', () => {
+// วาดลง canvas ขนาด px พอดี ขอบช่องปัดเป็นพิกเซลเต็ม จึงคมและไม่มีช่องว่าง
+function draw(cv, px) {
+  const k = px / (qr.getModuleCount() + 2 * Q);
+  cv.width = cv.height = px;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, px, px);
+  g.fillStyle = '#000';
+  eachDark((x, y) => {
+    const x0 = Math.round(x * k), y0 = Math.round(y * k);
+    g.fillRect(x0, y0, Math.round((x + 1) * k) - x0, Math.round((y + 1) * k) - y0);
+  });
+}
+
+function svg() {
+  const tot = qr.getModuleCount() + 2 * Q;
+  let d = '';
+  eachDark((x, y) => { d += `M${x} ${y}h1v1h-1z`; });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${tot} ${tot}" width="1024" height="1024" shape-rendering="crispEdges">` +
+    `<rect width="${tot}" height="${tot}" fill="#fff"/><path d="${d}"/></svg>`;
+}
+
+async function makeBlob(f, px) {
+  if (f === 'svg') return new Blob([svg()], { type: MIME.svg });
+  const cv = document.createElement('canvas');
+  draw(cv, px);
+  return new Promise(r => cv.toBlob(r, MIME[f], f === 'jpg' ? 0.95 : 1));
+}
+
+function refresh() {
+  const f = pick('f'), px = +pick('s');
+  try {
+    qr = null;
+    if (t.value) { qr = qrcode(0, 'M'); qr.addData(t.value); qr.make(); } // 0 = เลือกขนาดอัตโนมัติ, M = แก้ไขข้อผิดพลาดได้ ~15%
+  } catch (e) {
+    qr = null; // ข้อความยาวเกินความจุสูงสุดของ QR
+  }
+  ph.textContent = t.value && !qr ? 'ข้อความยาวเกินไปสำหรับ QR Code' : 'QR Code จะแสดงตรงนี้';
+  frame.classList.toggle('empty', !qr);
+  c.hidden = !qr;
+  ph.hidden = !!qr;
+  dl.disabled = !qr;
+  sizes.disabled = f === 'svg';
+  dl.textContent = f === 'svg' ? 'ดาวน์โหลด SVG' : `ดาวน์โหลด ${f.toUpperCase()} · ${px} px`;
+  if (!qr) { msg.textContent = ''; return; }
+  draw(c, 512);
+  const small = f !== 'svg' && px / (qr.getModuleCount() + 2 * Q) < 3; // น้อยกว่า 3 พิกเซลต่อช่อง สแกนยาก
+  msg.className = small ? 'warn' : '';
+  msg.textContent = small ? 'ข้อความยาว ขนาดนี้เล็กเกินไป สแกนอาจไม่ติด เลือกขนาดใหญ่ขึ้นหรือใช้ SVG'
+    : f === 'svg' ? 'SVG เป็นภาพเวกเตอร์ ขยายได้ไม่จำกัด ไม่ต้องเลือกขนาด' : '';
+}
+
+document.addEventListener('input', refresh); // ครอบทั้งช่องพิมพ์และตัวเลือก
+dl.addEventListener('click', async () => {
+  const f = pick('f'), px = +pick('s');
+  const blob = await makeBlob(f, px);
+  if (!blob) { msg.className = 'warn'; msg.textContent = 'อุปกรณ์สร้างไฟล์ขนาดนี้ไม่ได้ ลองเลือกขนาดเล็กลง'; return; }
+  // Safari ไม่รองรับ WebP จะได้ PNG กลับมา ตั้งนามสกุลตามไฟล์จริง
+  const ext = blob.type === MIME[f] ? f : 'png';
   const a = document.createElement('a');
-  a.href = c.toDataURL('image/png');
-  a.download = 'qrcode.png';
+  a.href = URL.createObjectURL(blob);
+  a.download = f === 'svg' ? 'qrcode.svg' : `qrcode-${px}.${ext}`;
   a.click();
+  URL.revokeObjectURL(a.href);
 });
+refresh();
 </script>
 </body>
 </html>
