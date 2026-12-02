@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สร้าง QR Code</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+  main { width: min(92vw, 420px); display: grid; gap: 14px; padding: 24px 0; }
+  h1 { font-size: 1.4rem; margin: 0; text-align: center; }
+  textarea { font: inherit; padding: 10px; min-height: 5em; resize: vertical; }
+  canvas { width: 100%; height: auto; image-rendering: pixelated; border: 1px solid #8884; }
+  button { font: inherit; padding: 10px; cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  #msg { margin: 0; text-align: center; min-height: 1.5em; color: #c33; }
+</style>
+</head>
+<body>
+<main>
+  <h1>สร้าง QR Code</h1>
+  <textarea id="t" placeholder="พิมพ์ลิงก์หรือข้อความที่นี่ แล้ว QR จะขึ้นให้ทันที" autofocus></textarea>
+  <canvas id="c" hidden></canvas>
+  <p id="msg"></p>
+  <button id="dl" disabled>ดาวน์โหลด PNG</button>
+</main>
+
+<script src="qrcode.js"></script>
+<script>
+// ไลบรารีใช้ ISO-8859-1 เป็นค่าเริ่มต้น ต้องสลับเป็น UTF-8 เพื่อให้ภาษาไทยอ่านออก
+qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+
+const $ = id => document.getElementById(id);
+const [t, c, msg, dl] = ['t', 'c', 'msg', 'dl'].map($);
+
+function render() {
+  const text = t.value;
+  msg.textContent = '';
+  c.hidden = dl.disabled = !text;
+  if (!text) return;
+  try {
+    const qr = qrcode(0, 'M'); // 0 = เลือกขนาดอัตโนมัติ, M = แก้ไขข้อผิดพลาดได้ ~15%
+    qr.addData(text);
+    qr.make();
+    const n = qr.getModuleCount(), q = 4; // q = ขอบขาวรอบ QR (quiet zone) ตามมาตรฐาน
+    const s = Math.max(1, Math.floor(512 / (n + 2 * q))); // พิกเซลต่อช่อง เป็นจำนวนเต็มเพื่อให้คม
+    c.width = c.height = (n + 2 * q) * s;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#000';
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++)
+        if (qr.isDark(y, x)) g.fillRect((x + q) * s, (y + q) * s, s, s);
+  } catch (e) {
+    c.hidden = dl.disabled = true;
+    msg.textContent = 'ข้อความยาวเกินไปสำหรับ QR Code';
+  }
+}
+
+t.addEventListener('input', render);
+dl.addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = c.toDataURL('image/png');
+  a.download = 'qrcode.png';
+  a.click();
+});
+</script>
+</body>
+</html>
